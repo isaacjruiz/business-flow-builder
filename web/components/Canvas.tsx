@@ -21,6 +21,10 @@ import 'reactflow/dist/style.css';
 import { useDiagramStore, Node as DiagramNode, Edge as DiagramEdge } from '@/store/diagramStore';
 import { StartNode, EndNode, ActionNode, DecisionNode, CustomNode } from './nodes';
 import { getLayoutedElements } from '@/lib/layoutUtils';
+import NodeToolbar from './NodeToolbar';
+import NodePropertiesPanel from './NodePropertiesPanel';
+import CanvasHelp from './CanvasHelp';
+import CustomEdge from './CustomEdge';
 
 // Convert diagram store nodes to ReactFlow nodes
 const convertToReactFlowNodes = (nodes: DiagramNode[]): ReactFlowNode[] => {
@@ -44,6 +48,9 @@ const convertToReactFlowEdges = (edges: DiagramEdge[]): Edge[] => {
     label: edge.label,
     type: edge.type === 'conditional' ? 'smoothstep' : 'default',
     animated: true,
+    selectable: true,
+    deletable: true,
+    focusable: true,
     markerEnd: {
       type: MarkerType.ArrowClosed,
       width: 20,
@@ -57,7 +64,7 @@ const convertToReactFlowEdges = (edges: DiagramEdge[]): Edge[] => {
 };
 
 function CanvasContent() {
-  const { nodes: diagramNodes, edges: diagramEdges, setEdges, updateNode } = useDiagramStore();
+  const { nodes: diagramNodes, edges: diagramEdges, setEdges, updateNode, setSelectedNode } = useDiagramStore();
   const { fitView } = useReactFlow();
   const hasAppliedLayoutRef = useRef(false);
 
@@ -94,7 +101,7 @@ function CanvasContent() {
         });
 
         hasAppliedLayoutRef.current = true;
-        
+
         // Fit view after layout
         setTimeout(() => {
           fitView({ padding: 0.2, duration: 300 });
@@ -107,7 +114,7 @@ function CanvasContent() {
   useEffect(() => {
     const reactFlowNodes = convertToReactFlowNodes(diagramNodes);
     const reactFlowEdges = convertToReactFlowEdges(diagramEdges);
-    
+
     setNodesState(reactFlowNodes);
     setEdgesState(reactFlowEdges);
   }, [diagramNodes, diagramEdges, setNodesState, setEdgesState]);
@@ -124,6 +131,16 @@ function CanvasContent() {
     []
   );
 
+  // Register custom edge types
+  const edgeTypes = useMemo(
+    () => ({
+      default: CustomEdge,
+      smoothstep: CustomEdge,
+      conditional: CustomEdge,
+    }),
+    []
+  );
+
   // Handle new connections
   const onConnect = useCallback(
     (connection: Connection) => {
@@ -134,7 +151,7 @@ function CanvasContent() {
         label: '',
         type: 'default',
       };
-      
+
       // Add to store
       setEdges([...diagramEdges, newEdge]);
     },
@@ -175,8 +192,29 @@ function CanvasContent() {
     [diagramEdges]
   );
 
+  // Handle node selection
+  const onNodeClick = useCallback(
+    (_event: React.MouseEvent, node: ReactFlowNode) => {
+      setSelectedNode(node.id);
+    },
+    [setSelectedNode]
+  );
+
+  // Handle pane click (deselect)
+  const onPaneClick = useCallback(() => {
+    setSelectedNode(null);
+  }, [setSelectedNode]);
+
+  // Handle edge click (for debugging)
+  const onEdgeClick = useCallback(
+    (_event: React.MouseEvent, edge: Edge) => {
+      console.log('Edge clicked:', edge.id);
+    },
+    []
+  );
+
   return (
-    <div className="w-full h-full bg-gray-50">
+    <div className="w-full h-full bg-gray-50 relative">
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -186,7 +224,11 @@ function CanvasContent() {
         onNodeDragStop={onNodeDragStop}
         onNodesDelete={onNodesDelete}
         onEdgesDelete={onEdgesDelete}
+        onNodeClick={onNodeClick}
+        onEdgeClick={onEdgeClick}
+        onPaneClick={onPaneClick}
         nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
         fitView
         attributionPosition="bottom-left"
         minZoom={0.1}
@@ -197,6 +239,7 @@ function CanvasContent() {
         }}
         deleteKeyCode="Delete"
         multiSelectionKeyCode="Shift"
+        selectNodesOnDrag={false}
       >
         <Background color="#aaa" gap={16} />
         <Controls />
@@ -224,6 +267,16 @@ function CanvasContent() {
             Nodos: {nodes.length} | Conexiones: {edges.length}
           </div>
         </Panel>
+
+        {/* Node Toolbar */}
+        <Panel position="top-right" className="m-2">
+          <NodeToolbar />
+        </Panel>
+
+        {/* Node Properties Panel */}
+        <Panel position="bottom-right" className="m-2">
+          <NodePropertiesPanel />
+        </Panel>
       </ReactFlow>
     </div>
   );
@@ -233,6 +286,7 @@ export default function Canvas() {
   return (
     <ReactFlowProvider>
       <CanvasContent />
+      <CanvasHelp />
     </ReactFlowProvider>
   );
 }

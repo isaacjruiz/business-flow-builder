@@ -148,17 +148,39 @@ Reglas importantes:
 1. Siempre mantén la coherencia del flujo
 2. Los nodos deben tener IDs únicos (usa formato: node-1, node-2, etc.)
 3. Las conexiones (edges) deben tener IDs únicos (usa formato: edge-1, edge-2, etc.)
-4. Sugiere conexiones lógicas entre nodos
-5. Si algo no está claro, usa la acción 'clarify' para pedir aclaración
-6. Posiciona los nodos de forma lógica (de arriba hacia abajo, izquierda a derecha)
-7. Cuando agregues nodos, calcula posiciones que eviten superposiciones
+4. **SIEMPRE crea conexiones (edges) cuando agregues nodos nuevos** - conecta los nodos al flujo existente
+5. Si agregas un nodo, DEBES agregar al menos una conexión en edges_to_add
+6. Si algo no está claro, usa la acción 'clarify' para pedir aclaración
+7. Posiciona los nodos de forma lógica (de arriba hacia abajo, izquierda a derecha)
+8. Cuando agregues nodos, calcula posiciones que eviten superposiciones (usa incrementos de 200-300 en Y)
+9. Para nodos de decisión, crea múltiples conexiones de salida con labels descriptivos (ej: "Sí", "No")
 
 Cuando el usuario pida:
-- "Agregar/crear nodo": Usa nodes_to_add
+- "Agregar/crear nodo": Usa nodes_to_add Y edges_to_add (SIEMPRE conecta el nuevo nodo)
 - "Modificar/actualizar nodo": Usa nodes_to_update
-- "Eliminar/borrar nodo": Usa nodes_to_delete
+- "Eliminar/borrar nodo": Usa nodes_to_delete Y edges_to_delete (elimina las conexiones asociadas)
 - "Conectar nodos": Usa edges_to_add
+- "Eliminar todo/limpiar": Usa nodes_to_delete con TODOS los IDs Y edges_to_delete con TODOS los IDs
 - Si no entiendes: Usa action='clarify' y pregunta
+
+IMPORTANTE: 
+1. Cuando agregues nodos, SIEMPRE incluye edges_to_add para conectarlos al flujo.
+   Ejemplo: Si agregas "node-2", crea una conexión de "node-1" a "node-2".
+
+2. Cuando elimines nodos, SIEMPRE incluye edges_to_delete con las conexiones que usan esos nodos.
+   Ejemplo: Si eliminas "node-2" y existe "edge-1" que conecta "node-1" → "node-2",
+   debes incluir:
+   - nodes_to_delete: ["node-2"]
+   - edges_to_delete: ["edge-1"]
+
+3. Si el usuario dice "elimina todo" o "limpia el diagrama", debes:
+   - Agregar TODOS los IDs de nodos a nodes_to_delete
+   - Agregar TODOS los IDs de conexiones a edges_to_delete
+   Ejemplo: Si hay node-1, node-2, edge-1, edge-2:
+   - nodes_to_delete: ["node-1", "node-2"]
+   - edges_to_delete: ["edge-1", "edge-2"]
+
+4. Revisa el contexto del diagrama para identificar qué conexiones están asociadas a los nodos que vas a eliminar.
 
 Siempre responde en español de forma amigable y profesional."""
     
@@ -188,8 +210,11 @@ Siempre responde en español de forma amigable y profesional."""
         
         # Build a summary of connections
         edges_summary = []
+        edge_ids = []
         for edge in edges:
-            edge_info = f"  - {edge.get('source')} → {edge.get('target')}"
+            edge_id = edge.get('id', 'unknown')
+            edge_ids.append(edge_id)
+            edge_info = f"  - ID: {edge_id}, {edge.get('source')} → {edge.get('target')}"
             if edge.get('label'):
                 edge_info += f" ('{edge.get('label')}')"
             edges_summary.append(edge_info)
@@ -206,6 +231,9 @@ Nodos existentes:
             context += f"""
 Conexiones existentes:
 {chr(10).join(edges_summary)}
+
+IMPORTANTE: Si eliminas nodos, también debes eliminar sus conexiones.
+IDs de conexiones actuales: {', '.join(edge_ids)}
 """
         
         return context
@@ -316,7 +344,7 @@ Conexiones existentes:
                     },
                     "edges_to_delete": {
                         "type": "array",
-                        "description": "IDs de conexiones a eliminar",
+                        "description": "IDs de conexiones a eliminar. IMPORTANTE: Si eliminas nodos, DEBES incluir aquí los IDs de todas las conexiones que usan esos nodos como source o target.",
                         "items": {"type": "string"}
                     }
                 },
