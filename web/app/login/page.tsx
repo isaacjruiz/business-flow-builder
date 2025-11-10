@@ -1,16 +1,25 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { useAuthStore } from "@/store";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4005";
 
 export default function LoginPage() {
   const router = useRouter();
+  const { login, isAuthenticated } = useAuthStore();
   const [email, setEmail] = useState("demo@example.com");
   const [password, setPassword] = useState("Password123!");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Redirect if already authenticated
+  useEffect(() => {
+    if (isAuthenticated) {
+      router.push("/");
+    }
+  }, [isAuthenticated, router]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -32,8 +41,17 @@ export default function LoginPage() {
         throw new Error(payload?.error ?? "Unable to login");
       }
 
-      window.localStorage.setItem("auth_token", payload.token);
-      router.replace("/");
+      // Use the auth store to save the token and user data
+      login(payload.token, {
+        id: payload.user.id,
+        email: payload.user.email,
+        name: payload.user.name,
+      });
+
+      // Small delay to ensure state is persisted before navigation
+      setTimeout(() => {
+        router.push("/");
+      }, 100);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Unexpected error";
       setError(message);

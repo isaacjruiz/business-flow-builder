@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.database import create_all_tables
-from app.routers import auth
+from app.routers import auth, sessions, chat, diagrams
 
 app = FastAPI(title="Auth Starter API")
 
@@ -16,6 +16,9 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(sessions.router)
+app.include_router(chat.router)
+app.include_router(diagrams.router)
 
 
 @app.on_event("startup")

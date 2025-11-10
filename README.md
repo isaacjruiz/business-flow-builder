@@ -33,7 +33,18 @@ JWT_SECRET=dev_super_secret_key_change_me
 ACCESS_TOKEN_EXPIRE_MINUTES=60
 PORT=4005
 CLIENT_ORIGIN=http://localhost:3005
+OPENAI_API_KEY=your_openai_api_key_here
 ```
+
+### OpenAI API Key Setup
+
+The chatbot flow builder requires an OpenAI API key to function:
+
+1. Get your API key from [OpenAI Platform](https://platform.openai.com/api-keys)
+2. Add it to `api/.env`: `OPENAI_API_KEY=sk-...`
+3. The key is already configured in the codebase and will be loaded automatically
+
+See `api/README.md` for detailed instructions on obtaining an API key.
 
 ## Frontend (Next.js)
 
